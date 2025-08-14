@@ -18,6 +18,10 @@
       "env": {
         "OPENAPI_MCP_HEADERS": "{\"Authorization\": \"Bearer your_notion_api_key\", \"Notion-Version\": \"2022-06-28\" }"
       }
+    },
+    "demodev-mcp": {
+      "type": "http",
+      "url": "http://localhost:8000/mcp/sse"
     }
   }
 }
