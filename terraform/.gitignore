@@ -1,0 +1,25 @@
+# Terraform 관련 파일
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+.terraform/
+.terraform.lock.hcl
+
+# 환경별 설정
+terraform.tfvars
+backend.tf
+
+# 출력 파일
+outputs.json
+
+# SSH 키
+*.pem
+*.pub
+
+# 백업 파일
+*.backup
+
+# 로컬 환경 파일
+.env
+.env.local

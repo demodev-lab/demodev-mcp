@@ -21,7 +21,7 @@
     },
     "demodev-mcp": {
       "type": "http",
-      "url": "http://localhost:8000/mcp/sse"
+      "url": "https://mcp.demodev.io/mcp/sse"
     }
   }
 }

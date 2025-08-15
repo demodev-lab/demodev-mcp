@@ -1,0 +1,107 @@
+name: Deploy to AWS EC2
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+env:
+  AWS_REGION: ap-northeast-2
+  EC2_INSTANCE_TAG: MCPServer
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+    
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v2
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.AWS_REGION }}
+    
+    - name: Get EC2 instance IP
+      id: ec2
+      run: |
+        INSTANCE_ID=$(aws ec2 describe-instances \
+          --filters "Name=tag:Name,Values=${{ env.EC2_INSTANCE_TAG }}" "Name=instance-state-name,Values=running" \
+          --query 'Reservations[0].Instances[0].InstanceId' \
+          --output text)
+        
+        if [ "$INSTANCE_ID" = "None" ] || [ -z "$INSTANCE_ID" ]; then
+          echo "EC2 인스턴스를 찾을 수 없습니다."
+          exit 1
+        fi
+        
+        PUBLIC_IP=$(aws ec2 describe-instances \
+          --instance-ids "$INSTANCE_ID" \
+          --query 'Reservations[0].Instances[0].PublicIpAddress' \
+          --output text)
+        
+        echo "instance_id=$INSTANCE_ID" >> $GITHUB_OUTPUT
+        echo "public_ip=$PUBLIC_IP" >> $GITHUB_OUTPUT
+        echo "EC2 Instance: $INSTANCE_ID ($PUBLIC_IP)"
+    
+    - name: Setup SSH key
+      run: |
+        echo "${{ secrets.EC2_SSH_KEY }}" > private_key.pem
+        chmod 600 private_key.pem
+    
+    - name: Deploy to EC2
+      run: |
+        # SSH 옵션 설정
+        SSH_OPTIONS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+        
+        # 파일 동기화
+        rsync -avz --delete \
+          --exclude='.git' \
+          --exclude='__pycache__' \
+          --exclude='*.pyc' \
+          --exclude='.env' \
+          --exclude='ssl/*' \
+          --exclude='*.pem' \
+          --exclude='deploy/connection-info.txt' \
+          --exclude='.venv' \
+          --exclude='venv' \
+          --exclude='*.log' \
+          --exclude='.pytest_cache' \
+          --exclude='.github' \
+          -e "ssh -i private_key.pem $SSH_OPTIONS" \
+          . ubuntu@${{ steps.ec2.outputs.public_ip }}:/home/ubuntu/demodev-mcp/
+        
+        # 원격 명령 실행
+        ssh -i private_key.pem $SSH_OPTIONS ubuntu@${{ steps.ec2.outputs.public_ip }} << 'ENDSSH'
+          set -e
+          cd /home/ubuntu/demodev-mcp
+          
+          # UV 패키지 매니저로 의존성 업데이트
+          export PATH="$HOME/.local/bin:$PATH"
+          uv sync
+          
+          # 서비스 재시작
+          sudo systemctl restart mcp-server
+          
+          # 상태 확인
+          sleep 2
+          sudo systemctl status mcp-server --no-pager | head -n 10
+        ENDSSH
+    
+    - name: Cleanup
+      if: always()
+      run: |
+        rm -f private_key.pem
+    
+    - name: Health check
+      run: |
+        sleep 5
+        response=$(curl -s -o /dev/null -w "%{http_code}" http://${{ steps.ec2.outputs.public_ip }}/health)
+        if [ "$response" = "200" ]; then
+          echo "✅ 배포 성공: 서버가 정상적으로 실행 중입니다."
+        else
+          echo "⚠️ 헬스 체크 실패 (HTTP $response)"
+          exit 1
+        fi

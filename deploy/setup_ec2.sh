@@ -48,16 +48,13 @@ source ~/.bashrc
 echo "4. 프로젝트 클론 및 설정..."
 cd /home/ubuntu
 
-# 기존 디렉토리가 있으면 백업
-if [ -d "demodev-mcp" ]; then
-    echo "기존 프로젝트 디렉토리 백업..."
-    sudo mv demodev-mcp demodev-mcp.backup.$(date +%Y%m%d_%H%M%S)
-fi
+# rsync로 이미 파일이 복사되었으므로 바로 진행
 
-# Git 리포지토리 클론 (실제 리포지토리 URL로 변경 필요)
-# git clone https://github.com/yourusername/demodev-mcp.git
-# 또는 파일 직접 복사
-echo "프로젝트 파일을 /home/ubuntu/demodev-mcp에 복사해주세요."
+# 프로젝트 디렉토리가 존재할 때까지 대기
+while [ ! -d "demodev-mcp" ]; do
+    echo "demodev-mcp 디렉토리를 기다리는 중..."
+    sleep 2
+done
 
 cd demodev-mcp
 

@@ -1,0 +1,18 @@
+# Terraform 백엔드 설정 (팀 협업용)
+# 이 파일을 backend.tf로 복사하고 버킷 이름을 수정하여 사용하세요.
+# 
+# 사용 방법:
+# 1. create_state_bucket = true로 설정하고 terraform apply 실행
+# 2. 생성된 버킷 이름과 DynamoDB 테이블 이름 확인
+# 3. 이 파일을 backend.tf로 복사하고 값 수정
+# 4. terraform init -migrate-state 실행
+
+terraform {
+  backend "s3" {
+    bucket         = "demodev-mcp-terraform-state-production"
+    key            = "terraform.tfstate"
+    region         = "ap-northeast-2"
+    dynamodb_table = "demodev-mcp-terraform-locks-production"
+    encrypt        = true
+  }
+}
